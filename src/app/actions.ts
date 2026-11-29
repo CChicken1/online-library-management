@@ -151,6 +151,35 @@ export async function requestPasswordResetAction(
     message: "Nếu email đã đăng ký, liên kết đặt lại đã được gửi. Hãy kiểm tra hộp thư.",
   };
 }
+export async function updatePasswordAction(
+  _prev: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
+  const parsed = resetSchema.safeParse({
+    password: String(formData.get("password") ?? ""),
+    confirm: String(formData.get("confirm") ?? ""),
+  });
+  if (!parsed.success) {
+    return {
+      ok: false,
+      message: "Kiểm tra lại mật khẩu.",
+      fieldErrors: zodFieldErrors(parsed.error),
+    };
+  }
+
+  const { createClient } = await import("@/lib/supabase/server");
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getUser();
+  if (!data.user) {
+    return { ok: false, message: "Liên kết đã hết hạn. Hãy yêu cầu liên kết mới." };
+  }
+
+  const { error } = await supabase.auth.updateUser({ password: parsed.data.password });
+  if (error) return { ok: false, message: error.message };
+
+  revalidatePath("/", "layout");
+  redirect("/");
+}
 /* ---------------- Cho mượn ---------------- */
 
 export async function issueLoanAction(

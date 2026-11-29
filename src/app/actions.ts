@@ -19,7 +19,13 @@ import {
 import type { BookInput, MemberInput } from "@/lib/api";
 import type { ActionResult } from "@/lib/action-result";
 import type { ReservationStatus } from "@/lib/types";
-import { loginSchema, registerSchema, zodFieldErrors } from "@/lib/validation";
+import {
+  forgotSchema,
+  loginSchema,
+  registerSchema,
+  resetSchema,
+  zodFieldErrors,
+} from "@/lib/validation";
 /* ==========================================================================
    Server Actions.
    Mọi thao tác ghi dữ liệu đi qua đây, để giao diện chỉ gọi hàm và
@@ -114,7 +120,37 @@ export async function signOutAction(): Promise<void> {
   revalidatePath("/", "layout");
   redirect("/login");
 }
+export async function requestPasswordResetAction(
+  _prev: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
+  const parsed = forgotSchema.safeParse({
+    email: String(formData.get("email") ?? ""),
+  });
+  if (!parsed.success) {
+    return {
+      ok: false,
+      message: "Email không hợp lệ.",
+      fieldErrors: zodFieldErrors(parsed.error),
+    };
+  }
 
+  const { headers } = await import("next/headers");
+  const origin = (await headers()).get("origin") ?? "http://localhost:3000";
+
+  const { createClient } = await import("@/lib/supabase/server");
+  const supabase = await createClient();
+  const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email, {
+    redirectTo: `${origin}/auth/callback?next=/reset-password`,
+  });
+  if (error) return { ok: false, message: error.message };
+
+  // Không tiết lộ email có tồn tại hay không.
+  return {
+    ok: true,
+    message: "Nếu email đã đăng ký, liên kết đặt lại đã được gửi. Hãy kiểm tra hộp thư.",
+  };
+}
 /* ---------------- Cho mượn ---------------- */
 
 export async function issueLoanAction(

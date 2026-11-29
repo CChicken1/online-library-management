@@ -19,7 +19,13 @@ import {
 import type { BookInput, MemberInput } from "@/lib/api";
 import type { ActionResult } from "@/lib/action-result";
 import type { ReservationStatus } from "@/lib/types";
-
+import {
+  forgotSchema,
+  loginSchema,
+  registerSchema,
+  resetSchema,
+  zodFieldErrors,
+} from "@/lib/validation";
 /* ==========================================================================
    Server Actions.
    Mọi thao tác ghi dữ liệu đi qua đây, để giao diện chỉ gọi hàm và
@@ -32,12 +38,19 @@ export async function signInAction(
   _prev: ActionResult,
   formData: FormData,
 ): Promise<ActionResult> {
-  const email = String(formData.get("email") ?? "").trim();
-  const password = String(formData.get("password") ?? "");
+  const parsed = loginSchema.safeParse({
+  email: String(formData.get("email") ?? ""),
+  password: String(formData.get("password") ?? ""),
+});
 
-  if (!email || !password) {
-    return { ok: false, message: "Nhập đầy đủ email và mật khẩu." };
-  }
+if (!parsed.success) {
+  return {
+    ok: false,
+    message: "Nhập đầy đủ email và mật khẩu.",
+    fieldErrors: zodFieldErrors(parsed.error),
+  };
+}
+const { email, password } = parsed.data;
 
   const { createClient } = await import("@/lib/supabase/server");
   const supabase = await createClient();
@@ -62,18 +75,20 @@ export async function signUpAction(
   _prev: ActionResult,
   formData: FormData,
 ): Promise<ActionResult> {
-  const email = String(formData.get("email") ?? "").trim();
-  const password = String(formData.get("password") ?? "");
-  const fullName = String(formData.get("fullName") ?? "").trim();
+  const parsed = registerSchema.safeParse({
+  fullName: String(formData.get("fullName") ?? ""),
+  email: String(formData.get("email") ?? ""),
+  password: String(formData.get("password") ?? ""),
+});
 
-  const fieldErrors: Record<string, string> = {};
-  if (!fullName) fieldErrors.fullName = "Cần nhập họ tên.";
-  if (!email) fieldErrors.email = "Cần nhập email.";
-  if (password.length < 8) fieldErrors.password = "Mật khẩu tối thiểu 8 ký tự.";
-
-  if (Object.keys(fieldErrors).length > 0) {
-    return { ok: false, message: "Thiếu thông tin.", fieldErrors };
-  }
+if (!parsed.success) {
+  return {
+    ok: false,
+    message: "Thiếu thông tin.",
+    fieldErrors: zodFieldErrors(parsed.error),
+  };
+}
+const { email, password, fullName } = parsed.data;
 
   const { createClient } = await import("@/lib/supabase/server");
   const supabase = await createClient();
@@ -105,7 +120,66 @@ export async function signOutAction(): Promise<void> {
   revalidatePath("/", "layout");
   redirect("/login");
 }
+export async function requestPasswordResetAction(
+  _prev: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
+  const parsed = forgotSchema.safeParse({
+    email: String(formData.get("email") ?? ""),
+  });
+  if (!parsed.success) {
+    return {
+      ok: false,
+      message: "Email không hợp lệ.",
+      fieldErrors: zodFieldErrors(parsed.error),
+    };
+  }
 
+  const { headers } = await import("next/headers");
+  const origin = (await headers()).get("origin") ?? "http://localhost:3000";
+
+  const { createClient } = await import("@/lib/supabase/server");
+  const supabase = await createClient();
+  const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email, {
+    redirectTo: `${origin}/auth/callback?next=/reset-password`,
+  });
+  if (error) return { ok: false, message: error.message };
+
+  // Không tiết lộ email có tồn tại hay không.
+  return {
+    ok: true,
+    message: "Nếu email đã đăng ký, liên kết đặt lại đã được gửi. Hãy kiểm tra hộp thư.",
+  };
+}
+export async function updatePasswordAction(
+  _prev: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
+  const parsed = resetSchema.safeParse({
+    password: String(formData.get("password") ?? ""),
+    confirm: String(formData.get("confirm") ?? ""),
+  });
+  if (!parsed.success) {
+    return {
+      ok: false,
+      message: "Kiểm tra lại mật khẩu.",
+      fieldErrors: zodFieldErrors(parsed.error),
+    };
+  }
+
+  const { createClient } = await import("@/lib/supabase/server");
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getUser();
+  if (!data.user) {
+    return { ok: false, message: "Liên kết đã hết hạn. Hãy yêu cầu liên kết mới." };
+  }
+
+  const { error } = await supabase.auth.updateUser({ password: parsed.data.password });
+  if (error) return { ok: false, message: error.message };
+
+  revalidatePath("/", "layout");
+  redirect("/");
+}
 /* ---------------- Cho mượn ---------------- */
 
 export async function issueLoanAction(

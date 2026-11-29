@@ -19,3 +19,16 @@ export function zodFieldErrors(error: z.ZodError): Record<string, string> {
   }
   return out;
 }
+export const forgotSchema = z.object({
+  email: z.string().trim().email("Email không hợp lệ."),
+});
+
+export const resetSchema = z
+  .object({
+    password: z.string().min(8, "Mật khẩu tối thiểu 8 ký tự."),
+    confirm: z.string(),
+  })
+  .refine((v) => v.password === v.confirm, {
+    path: ["confirm"],
+    message: "Hai mật khẩu không khớp.",
+  });

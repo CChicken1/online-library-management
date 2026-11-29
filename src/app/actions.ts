@@ -19,7 +19,7 @@ import {
 import type { BookInput, MemberInput } from "@/lib/api";
 import type { ActionResult } from "@/lib/action-result";
 import type { ReservationStatus } from "@/lib/types";
-
+import { loginSchema, registerSchema, zodFieldErrors } from "@/lib/validation";
 /* ==========================================================================
    Server Actions.
    Mọi thao tác ghi dữ liệu đi qua đây, để giao diện chỉ gọi hàm và
@@ -62,18 +62,20 @@ export async function signUpAction(
   _prev: ActionResult,
   formData: FormData,
 ): Promise<ActionResult> {
-  const email = String(formData.get("email") ?? "").trim();
-  const password = String(formData.get("password") ?? "");
-  const fullName = String(formData.get("fullName") ?? "").trim();
+  const parsed = registerSchema.safeParse({
+  fullName: String(formData.get("fullName") ?? ""),
+  email: String(formData.get("email") ?? ""),
+  password: String(formData.get("password") ?? ""),
+});
 
-  const fieldErrors: Record<string, string> = {};
-  if (!fullName) fieldErrors.fullName = "Cần nhập họ tên.";
-  if (!email) fieldErrors.email = "Cần nhập email.";
-  if (password.length < 8) fieldErrors.password = "Mật khẩu tối thiểu 8 ký tự.";
-
-  if (Object.keys(fieldErrors).length > 0) {
-    return { ok: false, message: "Thiếu thông tin.", fieldErrors };
-  }
+if (!parsed.success) {
+  return {
+    ok: false,
+    message: "Thiếu thông tin.",
+    fieldErrors: zodFieldErrors(parsed.error),
+  };
+}
+const { email, password, fullName } = parsed.data;
 
   const { createClient } = await import("@/lib/supabase/server");
   const supabase = await createClient();

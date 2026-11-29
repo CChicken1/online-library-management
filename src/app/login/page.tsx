@@ -37,6 +37,9 @@ export default function LoginPage() {
               required
               placeholder="thu.thu@thuvien.vn"
             />
+            {state?.fieldErrors?.email ? (
+  <span className="hint is-error">{state.fieldErrors.email}</span>
+) : null}
           </div>
 
           <div className="field">
@@ -49,6 +52,9 @@ export default function LoginPage() {
               required
               placeholder="••••••••"
             />
+            {state?.fieldErrors?.email ? (
+  <span className="hint is-error">{state.fieldErrors.password}</span>
+) : null}
           </div>
 
           {hasError(state) ? (

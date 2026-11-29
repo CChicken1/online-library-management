@@ -65,7 +65,9 @@ export default function LoginPage() {
 
           <SubmitButton />
         </form>
-
+<p className="auth-alt">
+  <Link href="/forgot-password">Quên mật khẩu?</Link>
+</p>
         <p className="auth-alt">
           Chưa có tài khoản? <Link href="/join">Đăng ký thủ thư</Link>
         </p>

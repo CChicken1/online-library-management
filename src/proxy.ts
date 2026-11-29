@@ -5,13 +5,13 @@ import { supabaseAnonKey, supabaseUrl } from "@/lib/supabase/env";
 /**
  * Làm mới phiếu đăng nhập và bảo vệ các route cần thủ thư.
  *
- * - `/login`, `/join` và các tài nguyên tĩnh: đi qua.
+ * - `/login`, `/join`, `/forgot-password`, `/auth/*` và các tài nguyên tĩnh: đi qua.
  * - Các route còn lại: bắt buộc đã đăng nhập, nếu không chuyển về `/login`.
  */
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  const PUBLIC = ["/login", "/join"];
+  const PUBLIC = ["/login", "/join", "/forgot-password", "/auth"];
   const isPublic = PUBLIC.some((p) => pathname === p || pathname.startsWith(p + "/"));
 
   let response = NextResponse.next({ request });

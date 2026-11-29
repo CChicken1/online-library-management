@@ -32,12 +32,19 @@ export async function signInAction(
   _prev: ActionResult,
   formData: FormData,
 ): Promise<ActionResult> {
-  const email = String(formData.get("email") ?? "").trim();
-  const password = String(formData.get("password") ?? "");
+  const parsed = loginSchema.safeParse({
+  email: String(formData.get("email") ?? ""),
+  password: String(formData.get("password") ?? ""),
+});
 
-  if (!email || !password) {
-    return { ok: false, message: "Nhập đầy đủ email và mật khẩu." };
-  }
+if (!parsed.success) {
+  return {
+    ok: false,
+    message: "Nhập đầy đủ email và mật khẩu.",
+    fieldErrors: zodFieldErrors(parsed.error),
+  };
+}
+const { email, password } = parsed.data;
 
   const { createClient } = await import("@/lib/supabase/server");
   const supabase = await createClient();

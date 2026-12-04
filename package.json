@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "test": "vitest run",
     "check:supabase": "node scripts/check-supabase.mjs",
     "check:sql": "node scripts/validate-sql.mjs",
     "db:push": "supabase db push",
